@@ -1,0 +1,37 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import get_settings, ensure_dirs
+from app.routers import chat, collections, ingest
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    ensure_dirs(get_settings())
+    yield
+
+
+app = FastAPI(
+    title="RAG 知识库 API",
+    description="企业级 RAG 知识库：接入、检索、问答",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(ingest.router)
+app.include_router(chat.router)
+app.include_router(collections.router)
+
+
+@app.get("/")
+def root():
+    return {"message": "RAG 知识库 API", "docs": "/docs"}
