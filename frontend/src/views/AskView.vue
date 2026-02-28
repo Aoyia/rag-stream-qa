@@ -49,6 +49,12 @@ onMounted(loadCollections)
 
 const canAsk = computed(() => question.value.trim().length > 0 && selectedCollection.value)
 
+function sourceBasename(path: string) {
+  if (!path) return '未知'
+  const last = path.replace(/\\/g, '/').split('/').pop()
+  return last || path
+}
+
 async function submit() {
   if (!canAsk.value || loading.value) return
   loading.value = true
@@ -110,9 +116,9 @@ async function submit() {
       <template v-if="result?.sources?.length">
         <h3>参考来源</h3>
         <ul class="sources">
-          <li v-for="(s, i) in result.sources" :key="i">
-            <strong>{{ s.path || '未知' }}</strong>
-            <p>{{ s.snippet }}</p>
+          <li v-for="(s, i) in result.sources" :key="i" class="source-card">
+            <span class="source-title" :title="s.path">{{ i + 1 }}. {{ sourceBasename(s.path) }}</span>
+            <p class="source-snippet">{{ s.snippet }}</p>
           </li>
         </ul>
       </template>
@@ -143,7 +149,31 @@ h1 { font-size: 1.5rem; margin-bottom: 1rem; }
 .result .markdown-body :deep(pre code) { background: none; padding: 0; }
 .result .markdown-body :deep(blockquote) { border-left: 4px solid var(--color-border); margin: 0.5em 0; padding-left: 1em; opacity: 0.9; }
 .result .markdown-body :deep(strong) { font-weight: 600; }
-.sources { list-style: none; padding: 0; }
-.sources li { margin-bottom: 0.5rem; font-size: 0.9rem; }
-.sources p { margin: 0.25rem 0 0; color: var(--color-text); opacity: 0.9; }
+.sources { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.source-card {
+  margin-bottom: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--color-border);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  border-left: 3px solid var(--color-text);
+}
+.source-title {
+  font-weight: 600;
+  display: block;
+  margin-bottom: 0.35rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.source-snippet {
+  margin: 0;
+  color: var(--color-text);
+  opacity: 0.85;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 </style>
