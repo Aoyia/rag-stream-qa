@@ -7,6 +7,7 @@ import { RouterLink, RouterView } from 'vue-router'
     <nav>
       <RouterLink to="/">知识库管理</RouterLink>
       <RouterLink to="/ask">问答</RouterLink>
+      <RouterLink to="/eval">评估</RouterLink>
     </nav>
   </header>
   <RouterView />

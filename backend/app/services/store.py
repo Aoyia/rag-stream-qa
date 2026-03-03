@@ -50,6 +50,16 @@ def similarity_search(
     return store.similarity_search(query, k=top_k)
 
 
+def similarity_search_with_scores(
+    collection_name: str, query: str, k: int | None = None
+) -> list[tuple[Document, float]]:
+    """相似检索并返回相似度分数，供评估与调试。"""
+    settings = get_settings()
+    store = get_store(collection_name)
+    top_k = k or settings.RETRIEVAL_TOP_K
+    return store.similarity_search_with_score(query, k=top_k)
+
+
 def list_collections() -> list[tuple[str, int]]:
     """列出所有 collection 及其文档数（通过 Chroma 持久化目录）。"""
     import chromadb

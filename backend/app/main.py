@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings, ensure_dirs
-from app.routers import chat, collections, ingest
+from app.routers import chat, collections, ingest, retrieve, eval
 
 
 @asynccontextmanager
@@ -29,6 +29,8 @@ app.add_middleware(
 
 app.include_router(ingest.router)
 app.include_router(chat.router)
+app.include_router(retrieve.router)
+app.include_router(eval.router)
 app.include_router(collections.router)
 
 

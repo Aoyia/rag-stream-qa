@@ -120,3 +120,84 @@ export async function askStream(
     onError(e instanceof Error ? e.message : '流式读取失败')
   }
 }
+
+// ---------- 评估与仅检索 ----------
+
+export interface EvalSetItem {
+  name: string
+  version: string
+  file: string
+}
+
+export async function listEvalSets(): Promise<EvalSetItem[]> {
+  const res = await fetch(`${API}/eval/sets`)
+  if (!res.ok) throw new Error('获取评估集列表失败')
+  const data = await res.json().catch(() => ({}))
+  return Array.isArray(data?.sets) ? data.sets : []
+}
+
+export interface EvalRunDetail {
+  case_id: string
+  question: string
+  retrieval_hit: boolean
+  retrieval_rank: number | null
+  answer_pass: boolean
+  hit_points: string[]
+}
+
+export interface EvalRunResponse {
+  set_name: string
+  total_cases: number
+  summary: { hit_at_k_rate: number; mrr: number; point_pass_rate: number }
+  details: EvalRunDetail[]
+}
+
+export async function runEval(
+  setName: string,
+  topK?: number,
+  collectionName?: string
+): Promise<EvalRunResponse> {
+  const res = await fetch(`${API}/eval/run`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      set_name: setName,
+      top_k: topK ?? undefined,
+      collection_name: collectionName ?? undefined,
+    }),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    const d = err.detail
+    throw new Error(typeof d === 'string' ? d : '评估运行失败')
+  }
+  return await res.json()
+}
+
+export interface RetrieveDocument {
+  content: string
+  metadata: Record<string, unknown>
+  score: number | null
+}
+
+export async function retrieve(
+  question: string,
+  collectionName: string,
+  topK?: number
+): Promise<{ query: string; collection_name: string; top_k: number; documents: RetrieveDocument[] }> {
+  const res = await fetch(`${API}/retrieve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      question,
+      collection_name: collectionName,
+      top_k: topK ?? undefined,
+    }),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    const d = err.detail
+    throw new Error(typeof d === 'string' ? d : '检索失败')
+  }
+  return await res.json()
+}

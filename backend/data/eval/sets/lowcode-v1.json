@@ -1,0 +1,22 @@
+{
+  "name": "lowcode-v1",
+  "version": "1",
+  "description": "低代码与规则引擎知识库初版评估",
+  "cases": [
+    {
+      "id": "num-precision",
+      "question": "规则引擎里做数字计算时，0.1+0.2 这类精度问题怎么处理？",
+      "expected_sources": ["rule-engine执行数字计算的精度处理-掘金.md"],
+      "expected_points": ["精度", "BigDecimal", "定点数", "小数"],
+      "collection_name": "default",
+      "remark": "应命中精度处理文章"
+    },
+    {
+      "id": "lowcode-keywords",
+      "question": "低代码领域常见的关键词或概念有哪些？",
+      "expected_sources": ["低代码领域的100个关键词.md", "表单低代码领域100关键字.md"],
+      "expected_points": ["表单", "可视化", "组件"],
+      "remark": "可命中关键词类文档"
+    }
+  ]
+}

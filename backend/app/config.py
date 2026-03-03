@@ -37,5 +37,8 @@ def get_settings() -> Settings:
 
 
 def ensure_dirs(settings: Settings) -> None:
+    base = Path(settings.CHROMA_PERSIST_DIR).resolve().parent
     Path(settings.CHROMA_PERSIST_DIR).mkdir(parents=True, exist_ok=True)
     Path(settings.UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
+    (base / "eval" / "sets").mkdir(parents=True, exist_ok=True)
+    (base / "eval" / "runs").mkdir(parents=True, exist_ok=True)

@@ -3,8 +3,16 @@ from .schemas import (
     AskResponse,
     CollectionItem,
     CollectionsResponse,
+    EvalCase,
+    EvalRunDetail,
+    EvalRunRequest,
+    EvalRunResponse,
+    EvalSet,
     IngestBody,
     IngestFileResponse,
+    RetrieveBody,
+    RetrieveDocument,
+    RetrieveResponse,
 )
 
 __all__ = [
@@ -12,6 +20,14 @@ __all__ = [
     "AskResponse",
     "CollectionItem",
     "CollectionsResponse",
+    "EvalCase",
+    "EvalRunDetail",
+    "EvalRunRequest",
+    "EvalRunResponse",
+    "EvalSet",
     "IngestBody",
     "IngestFileResponse",
+    "RetrieveBody",
+    "RetrieveDocument",
+    "RetrieveResponse",
 ]
