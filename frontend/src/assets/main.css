@@ -1,8 +1,51 @@
 @import './base.css';
 
-/* 根布局由 App.vue + Tailwind 控制，此处仅保留 #app 最小高度 */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 #app {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+}
+
+/* MDN 风格：页面卡片 — 白底、细边框、小圆角 */
+.page-card.arco-card {
+  padding: 1.5rem;
+  background: var(--mdn-content-bg);
+  border: 1px solid var(--mdn-border);
+  border-radius: 4px;
+  box-shadow: none;
+}
+.page-card.arco-card .arco-card-header {
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid var(--mdn-border);
+  font-weight: 600;
+  color: var(--mdn-text);
+}
+@media (min-width: 640px) {
+  .page-card.arco-card {
+    padding: 1.75rem 2rem;
+  }
+}
+
+/* 主按钮改为 MDN 橙色 */
+.arco-btn-primary {
+  background-color: var(--mdn-accent) !important;
+  border-color: var(--mdn-accent) !important;
+}
+.arco-btn-primary:hover {
+  background-color: var(--mdn-accent-hover) !important;
+  border-color: var(--mdn-accent-hover) !important;
+}
+
+/* 内容区链接使用 MDN 橙色 */
+.markdown-body a {
+  color: var(--mdn-accent);
+  text-decoration: none;
+}
+.markdown-body a:hover {
+  text-decoration: underline;
 }

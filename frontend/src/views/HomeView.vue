@@ -57,51 +57,52 @@ async function ingestByUpload() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-2xl space-y-10">
-    <header class="space-y-1">
-      <h1 class="text-2xl font-semibold tracking-tight text-gray-800 dark:text-gray-100">RAG 知识库管理</h1>
-      <p class="text-sm text-gray-500 dark:text-gray-400">管理知识库列表，并通过本地目录或上传文件接入文档。</p>
+  <div class="space-y-12">
+    <header class="space-y-2">
+      <h1 class="text-2xl font-semibold tracking-tight text-mdn-text sm:text-3xl">RAG 知识库管理</h1>
+      <p class="text-sm text-mdn-muted">管理知识库列表，并通过本地目录或上传文件接入文档。</p>
     </header>
 
-    <a-card
-      title="知识库列表"
-      class="rounded-xl border border-gray-200/80 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900"
-    >
-      <ul v-if="collections.length" class="list-inside list-disc space-y-2 text-gray-700 dark:text-gray-300">
-        <li v-for="c in collections" :key="c.name">{{ c.name }} — {{ c.count }} 条</li>
+    <a-card title="知识库列表" class="page-card">
+      <ul v-if="collections.length" class="list-none space-y-3 text-mdn-text">
+        <li
+          v-for="c in collections"
+          :key="c.name"
+          class="rounded border border-mdn-border bg-mdn-block py-2.5 pl-4 pr-3 text-sm"
+        >
+          <span class="font-medium text-mdn-text">{{ c.name }}</span>
+          <span class="ml-2 text-mdn-muted">— {{ c.count }} 条</span>
+        </li>
       </ul>
-      <p v-else class="py-2 text-gray-500 dark:text-gray-400">暂无知识库，请先接入文档。</p>
+      <p v-else class="py-6 text-center text-sm text-mdn-muted">暂无知识库，请先接入文档。</p>
     </a-card>
 
-    <a-card
-      title="接入文档"
-      class="rounded-xl border border-gray-200/80 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900"
-    >
-      <div class="space-y-6">
+    <a-card title="接入文档" class="page-card">
+      <div class="space-y-8">
         <div>
-          <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">知识库名称</label>
-          <a-input v-model="collectionName" placeholder="default" allow-clear />
+          <label class="mb-2 block text-sm font-medium text-mdn-text">知识库名称</label>
+          <a-input v-model="collectionName" placeholder="default" allow-clear class="max-w-xs" />
         </div>
-        <div>
-          <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">本地目录（绝对路径）</label>
-          <a-space class="w-full" direction="vertical" fill>
+        <div class="rounded border border-mdn-border bg-mdn-block p-4">
+          <label class="mb-2 block text-sm font-medium text-mdn-text">本地目录（绝对路径）</label>
+          <a-space class="w-full" direction="vertical" fill :size="12">
             <a-input v-model="pathInput" placeholder="/path/to/your/docs" allow-clear />
             <a-button type="primary" :loading="loading" @click="ingestByPath">扫描并接入</a-button>
           </a-space>
         </div>
-        <div>
-          <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">或上传单文件（PDF / MD / TXT）</label>
-          <a-space>
+        <div class="rounded border border-mdn-border bg-mdn-block p-4">
+          <label class="mb-2 block text-sm font-medium text-mdn-text">或上传单文件（PDF / MD / TXT）</label>
+          <div class="flex flex-wrap items-center gap-3">
             <input
               type="file"
               accept=".pdf,.md,.txt"
-              class="text-sm text-gray-600 dark:text-gray-400"
+              class="rounded border border-mdn-border bg-mdn-content px-3 py-2 text-sm text-mdn-muted"
               @change="e => (uploadFile = (e.target as HTMLInputElement).files?.[0] ?? null)"
             />
             <a-button type="primary" :loading="loading" :disabled="!uploadFile" @click="ingestByUpload">
               上传并接入
             </a-button>
-          </a-space>
+          </div>
         </div>
       </div>
     </a-card>

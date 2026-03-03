@@ -1,6 +1,10 @@
 # frontend
 
-This template should help get you started developing with Vue 3 in Vite.
+RAG 知识库前端：Vue 3 + Arco Design Vue + Tailwind CSS，界面风格仿 MDN。开发需 Node 20（推荐 fnm），`npm run dev` 后请求会代理到后端 `http://127.0.0.1:8000`。详见项目根目录 README 与 `docs/前端重构计划.md`。
+
+---
+
+以下为 Vue 3 + Vite 模板说明。
 
 ## Recommended IDE Setup
 

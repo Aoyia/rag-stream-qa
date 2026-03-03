@@ -22,7 +22,6 @@
     "vue-router": "^5.0.3"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.2.1",
     "@tsconfig/node24": "^24.0.4",
     "@types/node": "^24.10.13",
     "@vitejs/plugin-vue": "4.3.4",
@@ -36,7 +35,7 @@
     "npm-run-all2": "^8.0.4",
     "oxlint": "~1.50.0",
     "postcss": "^8.5.8",
-    "tailwindcss": "^4.2.1",
+    "tailwindcss": "^3.4.17",
     "typescript": "~5.9.3",
     "vite": "^4.5.0",
     "vue-tsc": "^3.2.5"

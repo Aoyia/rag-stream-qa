@@ -5,7 +5,7 @@
 ## 技术栈
 
 - **后端**: Python 3.10+ / FastAPI / LangChain / Chroma / 千问 DashScope
-- **前端**: Vue 3 / TypeScript / Vite
+- **前端**: Vue 3 / TypeScript / Vite；Arco Design Vue（组件）+ Tailwind CSS（布局）；界面风格仿 MDN（深色顶栏、橙色强调）
 - **模型**: 千问（对话 + 文本向量）
 
 ## 快速开始
@@ -46,6 +46,7 @@ npm run dev
 
 - **知识库管理**（首页）：输入本地目录绝对路径并选择知识库名称，点击「扫描并接入」；或上传单个 PDF/MD/TXT 文件。
 - **问答**：在「问答」页选择知识库、输入问题，即可基于已接入内容得到回答与参考来源。
+- **评估**：在「评估」页可运行评估集（Hit@K、MRR、要点通过率）或单独测试「仅检索」召回结果。
 
 ## 目录结构
 
@@ -56,14 +57,14 @@ AI-study/
 │   │   ├── main.py
 │   │   ├── config.py
 │   │   ├── models/
-│   │   ├── routers/   # ingest, chat, collections
+│   │   ├── routers/   # ingest, chat, collections, retrieve, eval
 │   │   └── services/  # loader, store, embedding, rag
 │   ├── requirements.txt
 │   └── .env.example
-├── frontend/          # Vue 3
+├── frontend/          # Vue 3 + Arco + Tailwind（MDN 风格）
 │   └── src/
 │       ├── api/
-│       ├── views/     # HomeView, AskView
+│       ├── views/     # HomeView, AskView, EvalView
 │       └── router/
 └── README.md
 ```

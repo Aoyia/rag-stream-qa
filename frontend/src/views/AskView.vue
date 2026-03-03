@@ -101,26 +101,26 @@ async function submit() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-3xl space-y-10">
-    <header class="space-y-1">
-      <h1 class="text-2xl font-semibold tracking-tight text-gray-800 dark:text-gray-100">知识库问答</h1>
-      <p class="text-sm text-gray-500 dark:text-gray-400">选择知识库后输入问题，将基于当前知识库生成回答。</p>
+  <div class="space-y-12">
+    <header class="space-y-2">
+      <h1 class="text-2xl font-semibold tracking-tight text-mdn-text sm:text-3xl">知识库问答</h1>
+      <p class="text-sm text-mdn-muted">选择知识库后输入问题，将基于当前知识库生成回答。</p>
     </header>
 
-    <a-card class="rounded-xl border border-gray-200/80 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-900 sm:p-8">
-      <div class="space-y-6">
+    <a-card class="page-card">
+      <div class="space-y-8">
         <div>
-          <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">选择知识库</label>
+          <label class="mb-2 block text-sm font-medium text-mdn-text">选择知识库</label>
           <a-select
             v-model="selectedCollection"
             :options="collectionOptions.length ? collectionOptions : [{ label: 'default', value: 'default' }]"
             placeholder="选择知识库"
             allow-clear
-            class="w-full"
+            class="max-w-xs"
           />
         </div>
         <div>
-          <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">你的问题</label>
+          <label class="mb-2 block text-sm font-medium text-mdn-text">你的问题</label>
           <a-textarea
             v-model="question"
             :auto-size="{ minRows: 4 }"
@@ -136,32 +136,25 @@ async function submit() {
       </div>
     </a-card>
 
-    <a-alert v-if="error" type="error" :message="error" class="rounded-xl" />
+    <a-alert v-if="error" type="error" :message="error" class="rounded" />
 
-    <a-card
-      v-if="result || streaming"
-      title="回答"
-      class="rounded-xl border border-gray-200/80 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900"
-    >
+    <a-card v-if="result || streaming" title="回答" class="page-card">
       <template v-if="streaming" #extra>
-        <span class="text-sm text-gray-500">···</span>
+        <span class="text-sm text-mdn-muted">···</span>
       </template>
-      <div class="answer markdown-body px-1 text-gray-700 dark:text-gray-300" v-html="answerHtml"></div>
+      <div class="answer markdown-body min-h-[2em] text-mdn-text" v-html="answerHtml"></div>
       <template v-if="result?.sources?.length">
-        <h3 class="mb-3 mt-8 text-sm font-semibold text-gray-800 dark:text-gray-200">参考来源</h3>
+        <h3 class="mb-4 mt-10 border-t border-mdn-border pt-6 text-sm font-semibold text-mdn-text">参考来源</h3>
         <ul class="space-y-4">
           <li
             v-for="(s, i) in result.sources"
             :key="i"
-            class="rounded-lg border-l-4 border-gray-400 bg-gray-50 p-3 text-sm dark:border-gray-500 dark:bg-gray-800"
+            class="rounded border border-mdn-border bg-mdn-block p-4 text-sm"
           >
-            <span
-              class="block truncate font-medium text-gray-800 dark:text-gray-200"
-              :title="s.path"
-            >
+            <span class="block truncate font-medium text-mdn-text" :title="s.path">
               {{ i + 1 }}. {{ sourceBasename(s.path) }}
             </span>
-            <p class="mt-1 line-clamp-3 text-gray-600 dark:text-gray-400">{{ s.snippet }}</p>
+            <p class="mt-2 line-clamp-3 text-mdn-muted">{{ s.snippet }}</p>
           </li>
         </ul>
       </template>
@@ -195,15 +188,16 @@ async function submit() {
   margin: 0.25em 0;
 }
 .answer.markdown-body :deep(code) {
-  background: var(--color-border);
+  background: var(--mdn-code-bg);
   padding: 0.2em 0.4em;
-  border-radius: 4px;
+  border-radius: 2px;
   font-size: 0.9em;
 }
 .answer.markdown-body :deep(pre) {
-  background: var(--color-border);
+  background: var(--mdn-block-bg);
   padding: 0.75rem;
-  border-radius: 6px;
+  border-radius: 4px;
+  border: 1px solid var(--mdn-border);
   overflow-x: auto;
   margin: 0.5em 0;
 }
@@ -212,10 +206,10 @@ async function submit() {
   padding: 0;
 }
 .answer.markdown-body :deep(blockquote) {
-  border-left: 4px solid var(--color-border);
+  border-left: 4px solid var(--mdn-accent);
   margin: 0.5em 0;
   padding-left: 1em;
-  opacity: 0.9;
+  color: var(--mdn-text-secondary);
 }
 .answer.markdown-body :deep(strong) {
   font-weight: 600;
