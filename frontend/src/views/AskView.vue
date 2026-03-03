@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
+import { Message } from '@arco-design/web-vue'
 import { listCollections, askStream, type CollectionItem, type AskResponse } from '@/api/kb'
 
 const collections = ref<CollectionItem[]>([])
@@ -28,26 +29,35 @@ async function renderAnswer(text: string) {
   }
 }
 
-watch([result, streamedText], () => {
-  const text = streaming.value ? streamedText.value : (result.value?.answer ?? '')
-  if (text) renderAnswer(text)
-  else answerHtml.value = ''
-}, { immediate: true })
+watch(
+  [result, streamedText],
+  () => {
+    const text = streaming.value ? streamedText.value : (result.value?.answer ?? '')
+    if (text) renderAnswer(text)
+    else answerHtml.value = ''
+  },
+  { immediate: true }
+)
 
 async function loadCollections() {
   try {
     collections.value = await listCollections()
-    if (collections.value.length && !collections.value.find(c => c.name === selectedCollection.value)) {
-      selectedCollection.value = collections.value[0].name
+    if (collections.value.length && !collections.value.find((c) => c.name === selectedCollection.value)) {
+      selectedCollection.value = collections.value[0]?.name ?? 'default'
     }
   } catch (e) {
     error.value = e instanceof Error ? e.message : '加载知识库失败'
+    Message.error(error.value ?? '加载知识库失败')
   }
 }
 
 onMounted(loadCollections)
 
 const canAsk = computed(() => question.value.trim().length > 0 && selectedCollection.value)
+
+const collectionOptions = computed(() =>
+  collections.value.map((c) => ({ label: `${c.name} (${c.count} 条)`, value: c.name }))
+)
 
 function sourceBasename(path: string) {
   if (!path) return '未知'
@@ -76,12 +86,14 @@ async function submit() {
       },
       (err) => {
         error.value = err
+        Message.error(err)
         loading.value = false
         streaming.value = false
       }
     )
   } catch (e) {
     error.value = e instanceof Error ? e.message : '请求失败'
+    Message.error(error.value ?? '请求失败')
     loading.value = false
     streaming.value = false
   }
@@ -89,91 +101,123 @@ async function submit() {
 </script>
 
 <template>
-  <div class="ask-page">
-    <h1>知识库问答</h1>
-    <div class="form">
-      <div class="field">
-        <label>选择知识库</label>
-        <select v-model="selectedCollection">
-          <option v-for="c in collections" :key="c.name" :value="c.name">
-            {{ c.name }} ({{ c.count }} 条)
-          </option>
-          <option v-if="!collections.length" value="default">default</option>
-        </select>
+  <div class="mx-auto max-w-3xl space-y-10">
+    <header class="space-y-1">
+      <h1 class="text-2xl font-semibold tracking-tight text-gray-800 dark:text-gray-100">知识库问答</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">选择知识库后输入问题，将基于当前知识库生成回答。</p>
+    </header>
+
+    <a-card class="rounded-xl border border-gray-200/80 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-900 sm:p-8">
+      <div class="space-y-6">
+        <div>
+          <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">选择知识库</label>
+          <a-select
+            v-model="selectedCollection"
+            :options="collectionOptions.length ? collectionOptions : [{ label: 'default', value: 'default' }]"
+            placeholder="选择知识库"
+            allow-clear
+            class="w-full"
+          />
+        </div>
+        <div>
+          <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">你的问题</label>
+          <a-textarea
+            v-model="question"
+            :auto-size="{ minRows: 4 }"
+            placeholder="输入问题，基于当前知识库回答..."
+            allow-clear
+          />
+        </div>
+        <div class="pt-2">
+          <a-button type="primary" size="large" :disabled="!canAsk" :loading="loading" @click="submit">
+            {{ loading ? '回答中…' : '提问' }}
+          </a-button>
+        </div>
       </div>
-      <div class="field">
-        <label>你的问题</label>
-        <textarea v-model="question" rows="3" placeholder="输入问题，基于当前知识库回答..." />
-      </div>
-      <button type="button" :disabled="!canAsk || loading" @click="submit">
-        {{ loading ? '回答中…' : '提问' }}
-      </button>
-    </div>
-    <p v-if="error" class="error">{{ error }}</p>
-    <div v-if="result || streaming" class="result">
-      <h2>回答 <span v-if="streaming" class="streaming-dot">···</span></h2>
-      <div class="answer markdown-body" v-html="answerHtml"></div>
+    </a-card>
+
+    <a-alert v-if="error" type="error" :message="error" class="rounded-xl" />
+
+    <a-card
+      v-if="result || streaming"
+      title="回答"
+      class="rounded-xl border border-gray-200/80 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900"
+    >
+      <template v-if="streaming" #extra>
+        <span class="text-sm text-gray-500">···</span>
+      </template>
+      <div class="answer markdown-body px-1 text-gray-700 dark:text-gray-300" v-html="answerHtml"></div>
       <template v-if="result?.sources?.length">
-        <h3>参考来源</h3>
-        <ul class="sources">
-          <li v-for="(s, i) in result.sources" :key="i" class="source-card">
-            <span class="source-title" :title="s.path">{{ i + 1 }}. {{ sourceBasename(s.path) }}</span>
-            <p class="source-snippet">{{ s.snippet }}</p>
+        <h3 class="mb-3 mt-8 text-sm font-semibold text-gray-800 dark:text-gray-200">参考来源</h3>
+        <ul class="space-y-4">
+          <li
+            v-for="(s, i) in result.sources"
+            :key="i"
+            class="rounded-lg border-l-4 border-gray-400 bg-gray-50 p-3 text-sm dark:border-gray-500 dark:bg-gray-800"
+          >
+            <span
+              class="block truncate font-medium text-gray-800 dark:text-gray-200"
+              :title="s.path"
+            >
+              {{ i + 1 }}. {{ sourceBasename(s.path) }}
+            </span>
+            <p class="mt-1 line-clamp-3 text-gray-600 dark:text-gray-400">{{ s.snippet }}</p>
           </li>
         </ul>
       </template>
-    </div>
+    </a-card>
   </div>
 </template>
 
 <style scoped>
-.ask-page { max-width: 720px; margin: 0 auto; padding: 1rem; }
-h1 { font-size: 1.5rem; margin-bottom: 1rem; }
-.form .field { margin-bottom: 1rem; }
-.form label { display: block; margin-bottom: 0.25rem; font-weight: 500; }
-.form select, .form textarea { width: 100%; padding: 0.5rem; }
-.form button { padding: 0.5rem 1rem; cursor: pointer; }
-.form button:disabled { opacity: 0.6; cursor: not-allowed; }
-.error { color: #c00; margin-top: 0.5rem; }
-.streaming-dot { opacity: 0.7; font-weight: normal; }
-.result { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--color-border); }
-.result .answer { margin: 0.5rem 0; }
-.result .markdown-body :deep(h1) { font-size: 1.25rem; margin: 0.75em 0 0.5em; }
-.result .markdown-body :deep(h2) { font-size: 1.1rem; margin: 0.6em 0 0.4em; }
-.result .markdown-body :deep(h3) { font-size: 1rem; margin: 0.5em 0 0.3em; }
-.result .markdown-body :deep(p) { margin: 0.5em 0; line-height: 1.6; }
-.result .markdown-body :deep(ul), .result .markdown-body :deep(ol) { margin: 0.5em 0; padding-left: 1.5em; }
-.result .markdown-body :deep(li) { margin: 0.25em 0; }
-.result .markdown-body :deep(code) { background: var(--color-border); padding: 0.2em 0.4em; border-radius: 4px; font-size: 0.9em; }
-.result .markdown-body :deep(pre) { background: var(--color-border); padding: 0.75rem; border-radius: 6px; overflow-x: auto; margin: 0.5em 0; }
-.result .markdown-body :deep(pre code) { background: none; padding: 0; }
-.result .markdown-body :deep(blockquote) { border-left: 4px solid var(--color-border); margin: 0.5em 0; padding-left: 1em; opacity: 0.9; }
-.result .markdown-body :deep(strong) { font-weight: 600; }
-.sources { list-style: none; padding: 0; margin: 0.5rem 0 0; }
-.source-card {
-  margin-bottom: 0.75rem;
-  padding: 0.6rem 0.75rem;
+.answer.markdown-body :deep(h1) {
+  font-size: 1.25rem;
+  margin: 0.75em 0 0.5em;
+}
+.answer.markdown-body :deep(h2) {
+  font-size: 1.1rem;
+  margin: 0.6em 0 0.4em;
+}
+.answer.markdown-body :deep(h3) {
+  font-size: 1rem;
+  margin: 0.5em 0 0.3em;
+}
+.answer.markdown-body :deep(p) {
+  margin: 0.5em 0;
+  line-height: 1.6;
+}
+.answer.markdown-body :deep(ul),
+.answer.markdown-body :deep(ol) {
+  margin: 0.5em 0;
+  padding-left: 1.5em;
+}
+.answer.markdown-body :deep(li) {
+  margin: 0.25em 0;
+}
+.answer.markdown-body :deep(code) {
   background: var(--color-border);
-  border-radius: 8px;
-  font-size: 0.9rem;
-  border-left: 3px solid var(--color-text);
+  padding: 0.2em 0.4em;
+  border-radius: 4px;
+  font-size: 0.9em;
 }
-.source-title {
+.answer.markdown-body :deep(pre) {
+  background: var(--color-border);
+  padding: 0.75rem;
+  border-radius: 6px;
+  overflow-x: auto;
+  margin: 0.5em 0;
+}
+.answer.markdown-body :deep(pre code) {
+  background: none;
+  padding: 0;
+}
+.answer.markdown-body :deep(blockquote) {
+  border-left: 4px solid var(--color-border);
+  margin: 0.5em 0;
+  padding-left: 1em;
+  opacity: 0.9;
+}
+.answer.markdown-body :deep(strong) {
   font-weight: 600;
-  display: block;
-  margin-bottom: 0.35rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.source-snippet {
-  margin: 0;
-  color: var(--color-text);
-  opacity: 0.85;
-  line-height: 1.45;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 </style>

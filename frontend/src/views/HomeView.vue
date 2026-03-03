@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { Message } from '@arco-design/web-vue'
 import { listCollections, ingestPath, ingestUpload, type CollectionItem } from '@/api/kb'
 
 const collections = ref<CollectionItem[]>([])
 const pathInput = ref('/Users/neoyuan/Desktop/aoyi/AI-study/sample-knowledge')
 const collectionName = ref('default')
 const loading = ref(false)
-const message = ref('')
 const uploadFile = ref<File | null>(null)
 
 async function loadCollections() {
@@ -22,17 +22,16 @@ onMounted(loadCollections)
 async function ingestByPath() {
   const path = pathInput.value.trim()
   if (!path) {
-    message.value = '请输入本地目录路径'
+    Message.warning('请输入本地目录路径')
     return
   }
   loading.value = true
-  message.value = ''
   try {
     const res = await ingestPath(path, collectionName.value)
-    message.value = `已接入，共 ${res.documents} 个文档，${res.chunks} 个片段。`
+    Message.success(`已接入，共 ${res.documents} 个文档，${res.chunks} 个片段。`)
     await loadCollections()
   } catch (e) {
-    message.value = e instanceof Error ? e.message : '接入失败'
+    Message.error(e instanceof Error ? e.message : '接入失败')
   } finally {
     loading.value = false
   }
@@ -40,18 +39,17 @@ async function ingestByPath() {
 
 async function ingestByUpload() {
   if (!uploadFile.value) {
-    message.value = '请选择文件（PDF/MD/TXT）'
+    Message.warning('请选择文件（PDF/MD/TXT）')
     return
   }
   loading.value = true
-  message.value = ''
   try {
     const res = await ingestUpload(uploadFile.value, collectionName.value)
-    message.value = `已上传并接入，${res.chunks} 个片段。`
+    Message.success(`已上传并接入，${res.chunks} 个片段。`)
     uploadFile.value = null
     await loadCollections()
   } catch (e) {
-    message.value = e instanceof Error ? e.message : '上传失败'
+    Message.error(e instanceof Error ? e.message : '上传失败')
   } finally {
     loading.value = false
   }
@@ -59,43 +57,53 @@ async function ingestByUpload() {
 </script>
 
 <template>
-  <main class="home">
-    <h1>RAG 知识库管理</h1>
-    <section class="collections">
-      <h2>知识库列表</h2>
-      <ul v-if="collections.length">
+  <div class="mx-auto max-w-2xl space-y-10">
+    <header class="space-y-1">
+      <h1 class="text-2xl font-semibold tracking-tight text-gray-800 dark:text-gray-100">RAG 知识库管理</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">管理知识库列表，并通过本地目录或上传文件接入文档。</p>
+    </header>
+
+    <a-card
+      title="知识库列表"
+      class="rounded-xl border border-gray-200/80 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900"
+    >
+      <ul v-if="collections.length" class="list-inside list-disc space-y-2 text-gray-700 dark:text-gray-300">
         <li v-for="c in collections" :key="c.name">{{ c.name }} — {{ c.count }} 条</li>
       </ul>
-      <p v-else>暂无知识库，请先接入文档。</p>
-    </section>
-    <section class="ingest">
-      <h2>接入文档</h2>
-      <div class="field">
-        <label>知识库名称</label>
-        <input v-model="collectionName" type="text" placeholder="default" />
-      </div>
-      <div class="ingest-path">
-        <label>本地目录（绝对路径）</label>
-        <input v-model="pathInput" type="text" placeholder="/path/to/your/docs" />
-        <button type="button" :disabled="loading" @click="ingestByPath">扫描并接入</button>
-      </div>
-      <div class="ingest-upload">
-        <label>或上传单文件（PDF / MD / TXT）</label>
-        <input type="file" accept=".pdf,.md,.txt" @change="e => uploadFile = (e.target as HTMLInputElement).files?.[0] ?? null" />
-        <button type="button" :disabled="loading || !uploadFile" @click="ingestByUpload">上传并接入</button>
-      </div>
-    </section>
-    <p v-if="message" class="message">{{ message }}</p>
-  </main>
-</template>
+      <p v-else class="py-2 text-gray-500 dark:text-gray-400">暂无知识库，请先接入文档。</p>
+    </a-card>
 
-<style scoped>
-.home { max-width: 640px; margin: 0 auto; padding: 1rem; }
-h1 { font-size: 1.5rem; }
-section { margin-top: 1.5rem; }
-.field label, .ingest-path label, .ingest-upload label { display: block; margin-bottom: 0.25rem; font-weight: 500; }
-.field input, .ingest-path input, .ingest-upload input[type="text"] { width: 100%; padding: 0.5rem; margin-bottom: 0.5rem; }
-.ingest-path button, .ingest-upload button { margin-left: 0.5rem; padding: 0.5rem 1rem; cursor: pointer; }
-.ingest-upload { margin-top: 1rem; }
-.message { margin-top: 1rem; color: var(--color-text); }
-</style>
+    <a-card
+      title="接入文档"
+      class="rounded-xl border border-gray-200/80 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900"
+    >
+      <div class="space-y-6">
+        <div>
+          <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">知识库名称</label>
+          <a-input v-model="collectionName" placeholder="default" allow-clear />
+        </div>
+        <div>
+          <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">本地目录（绝对路径）</label>
+          <a-space class="w-full" direction="vertical" fill>
+            <a-input v-model="pathInput" placeholder="/path/to/your/docs" allow-clear />
+            <a-button type="primary" :loading="loading" @click="ingestByPath">扫描并接入</a-button>
+          </a-space>
+        </div>
+        <div>
+          <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">或上传单文件（PDF / MD / TXT）</label>
+          <a-space>
+            <input
+              type="file"
+              accept=".pdf,.md,.txt"
+              class="text-sm text-gray-600 dark:text-gray-400"
+              @change="e => (uploadFile = (e.target as HTMLInputElement).files?.[0] ?? null)"
+            />
+            <a-button type="primary" :loading="loading" :disabled="!uploadFile" @click="ingestByUpload">
+              上传并接入
+            </a-button>
+          </a-space>
+        </div>
+      </div>
+    </a-card>
+  </div>
+</template>

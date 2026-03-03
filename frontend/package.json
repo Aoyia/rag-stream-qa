@@ -14,6 +14,7 @@
     "lint:eslint": "eslint . --fix --cache"
   },
   "dependencies": {
+    "@arco-design/web-vue": "^2.57.0",
     "dompurify": "^3.0.9",
     "marked": "^11.1.0",
     "pinia": "^3.0.4",
@@ -21,17 +22,21 @@
     "vue-router": "^5.0.3"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.2.1",
     "@tsconfig/node24": "^24.0.4",
     "@types/node": "^24.10.13",
     "@vitejs/plugin-vue": "4.3.4",
     "@vue/eslint-config-typescript": "^14.7.0",
     "@vue/tsconfig": "^0.8.1",
+    "autoprefixer": "^10.4.27",
     "eslint": "^10.0.2",
     "eslint-plugin-oxlint": "~1.50.0",
     "eslint-plugin-vue": "~10.8.0",
     "jiti": "^2.6.1",
     "npm-run-all2": "^8.0.4",
     "oxlint": "~1.50.0",
+    "postcss": "^8.5.8",
+    "tailwindcss": "^4.2.1",
     "typescript": "~5.9.3",
     "vite": "^4.5.0",
     "vue-tsc": "^3.2.5"
