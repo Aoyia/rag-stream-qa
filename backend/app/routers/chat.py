@@ -23,12 +23,13 @@ def api_ask(body: AskBody):
             question=body.question,
             collection_name=body.collection_name,
             top_k=body.top_k,
+            chat_model=body.chat_model,
         )
         return AskResponse(answer=answer, sources=sources)
     except (ValueError, RuntimeError) as e:
         raise HTTPException(status_code=502, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"千问调用异常: {e!s}")
+        raise HTTPException(status_code=502, detail=f"对话模型调用异常: {e!s}")
 
 
 @router.post("/ask/stream")
@@ -40,6 +41,7 @@ def api_ask_stream(body: AskBody):
                 question=body.question,
                 collection_name=body.collection_name,
                 top_k=body.top_k,
+                chat_model=body.chat_model,
             ):
                 yield _sse_message(event)
         except Exception as e:

@@ -70,3 +70,12 @@ def list_collections() -> list[tuple[str, int]]:
     for c in client.list_collections():
         result.append((c.name, c.count()))
     return result
+
+
+def delete_collection(collection_name: str) -> None:
+    """删除指定知识库（collection），清空其所有数据。之后可重新接入。"""
+    import chromadb
+
+    settings = get_settings()
+    client = chromadb.PersistentClient(path=settings.CHROMA_PERSIST_DIR)
+    client.delete_collection(collection_name)

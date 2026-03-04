@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { Message } from '@arco-design/web-vue'
-import { listCollections, ingestPath, ingestUpload, type CollectionItem } from '@/api/kb'
+import { Modal } from '@arco-design/web-vue'
+import { listCollections, ingestPath, ingestUpload, deleteCollection, type CollectionItem } from '@/api/kb'
 
 const collections = ref<CollectionItem[]>([])
 const pathInput = ref('/Users/neoyuan/Desktop/aoyi/AI-study/sample-knowledge')
 const collectionName = ref('default')
 const loading = ref(false)
 const uploadFile = ref<File | null>(null)
+const resetting = ref<string | null>(null)
 
 async function loadCollections() {
   try {
@@ -54,6 +56,27 @@ async function ingestByUpload() {
     loading.value = false
   }
 }
+
+function confirmReset(c: CollectionItem) {
+  Modal.confirm({
+    title: '重置知识库',
+    content: `确定要清空知识库「${c.name}」的全部数据吗？清空后可重新接入文档。`,
+    okText: '确定重置',
+    cancelText: '取消',
+    onOk: async () => {
+      resetting.value = c.name
+      try {
+        await deleteCollection(c.name)
+        Message.success('已重置该知识库')
+        await loadCollections()
+      } catch (e) {
+        Message.error(e instanceof Error ? e.message : '重置失败')
+      } finally {
+        resetting.value = null
+      }
+    },
+  })
+}
 </script>
 
 <template>
@@ -68,10 +91,21 @@ async function ingestByUpload() {
         <li
           v-for="c in collections"
           :key="c.name"
-          class="rounded border border-mdn-border bg-mdn-block py-2.5 pl-4 pr-3 text-sm"
+          class="flex flex-wrap items-center justify-between gap-2 rounded border border-mdn-border bg-mdn-block py-2.5 pl-4 pr-3 text-sm"
         >
-          <span class="font-medium text-mdn-text">{{ c.name }}</span>
-          <span class="ml-2 text-mdn-muted">— {{ c.count }} 条</span>
+          <span>
+            <span class="font-medium text-mdn-text">{{ c.name }}</span>
+            <span class="ml-2 text-mdn-muted">— {{ c.count }} 条</span>
+          </span>
+          <a-button
+            type="outline"
+            size="small"
+            status="warning"
+            :loading="resetting === c.name"
+            @click="confirmReset(c)"
+          >
+            重置
+          </a-button>
         </li>
       </ul>
       <p v-else class="py-6 text-center text-sm text-mdn-muted">暂无知识库，请先接入文档。</p>

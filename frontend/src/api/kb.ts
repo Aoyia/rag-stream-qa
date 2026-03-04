@@ -17,6 +17,16 @@ export async function listCollections(): Promise<CollectionItem[]> {
   return Array.isArray(data?.collections) ? data.collections : []
 }
 
+/** 重置知识库：清空该库下所有数据，之后可重新接入。 */
+export async function deleteCollection(collectionName: string): Promise<void> {
+  const res = await fetch(`${API}/collections/${encodeURIComponent(collectionName)}`, { method: 'DELETE' })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    const d = err.detail
+    throw new Error(typeof d === 'string' ? d : '重置失败')
+  }
+}
+
 export async function ingestPath(path: string, collectionName: string): Promise<{ chunks: number; documents: number }> {
   const res = await fetch(`${API}/ingest/path`, {
     method: 'POST',
@@ -47,11 +57,18 @@ export async function ingestUpload(file: File, collectionName: string): Promise<
   return await res.json()
 }
 
-export async function ask(question: string, collectionName: string, topK?: number): Promise<AskResponse> {
+export async function ask(
+  question: string,
+  collectionName: string,
+  topK?: number,
+  chatModel?: string
+): Promise<AskResponse> {
+  const body: Record<string, unknown> = { question, collection_name: collectionName, top_k: topK }
+  if (chatModel != null && chatModel !== '') body.chat_model = chatModel
   const res = await fetch(`${API}/ask`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question, collection_name: collectionName, top_k: topK }),
+    body: JSON.stringify(body),
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
@@ -68,12 +85,15 @@ export async function askStream(
   onDelta: (text: string) => void,
   onDone: (sources: { path: string; snippet: string }[]) => void,
   onError: (err: string) => void,
-  topK?: number
+  topK?: number,
+  chatModel?: string
 ): Promise<void> {
+  const body: Record<string, unknown> = { question, collection_name: collectionName, top_k: topK }
+  if (chatModel != null && chatModel !== '') body.chat_model = chatModel
   const res = await fetch(`${API}/ask/stream`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question, collection_name: collectionName, top_k: topK }),
+    body: JSON.stringify(body),
   })
   if (!res.ok) {
     onError('请求失败')

@@ -12,7 +12,12 @@ class Settings(BaseSettings):
 
     # 千问模型（默认 qwen-plus 保证可用；百炼 qwen3.5-plus 可在 .env 设 CHAT_MODEL=qwen3.5-plus 及文档中的 base URL）
     CHAT_MODEL: str = "qwen-plus"
+    # 请求未带 chat_model 时使用的默认对话模型（用于问答）
+    DEFAULT_CHAT_MODEL: str = "qwen-plus"
     EMBEDDING_MODEL: str = "text-embedding-v2"
+
+    # Gemini API Key（可选，用于对话模型为 Gemini 时；从环境变量 GEMINI_API_KEY 读取，不要写死）
+    GEMINI_API_KEY: str = ""
 
     # 向量库持久化目录
     CHROMA_PERSIST_DIR: str = "./data/chroma"

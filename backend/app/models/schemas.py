@@ -22,6 +22,7 @@ class AskBody(BaseModel):
     question: str = Field(..., min_length=1)
     collection_name: str = Field(default="default")
     top_k: int | None = Field(default=None, description="覆盖默认检索条数")
+    chat_model: str | None = Field(default=None, description="对话模型，如 qwen-plus、gemini-1.5-flash；不传则用默认千问")
 
 
 class AskResponse(BaseModel):

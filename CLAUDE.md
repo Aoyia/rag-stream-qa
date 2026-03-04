@@ -17,6 +17,9 @@
 - `backend/app/`：`config.py` 配置；`routers/` 下 ingest、chat、collections；`services/` 下 loader、store、embedding、rag
 - `frontend/src/`：`views/` 下 HomeView（知识库管理）、AskView（问答，流式 + Markdown + 参考来源）、EvalView（检索与评估）；`api/kb.ts` 封装接口；`assets/base.css` / `main.css` 为 MDN 色板与全局样式；Tailwind 配置在 `tailwind.config.cjs`、`postcss.config.cjs`（content 用相对路径 `./src/**/*.{vue,js,ts,jsx,tsx}`）
 - `docs/项目需求文档.md`：项目完整需求（定位、场景、功能/非功能、术语、后续规划）
+- `docs/前后端技术文档.md`：目录结构、前后端技术说明、功能流程图
+- `docs/可选模型与Gemini-需求文档.md`：对话模型可选与 Gemini 支持的需求与验收
+- `docs/自动化测试设计.md`：基于需求文档的自动化测试分层、接口/单元/集成/E2E 用例设计
 - `docs/检索与评估-设计文档.md`：检索可配置、仅检索接口、评估集与指标、实现顺序的详细设计
 - `docs/前端重构计划.md`：前端界面美观化重构的目标、范围与阶段；技术选型为 Arco（组件）+ Tailwind（布局）
 - `sample-knowledge/`：示例文档（MD/TXT），用于接入与问答测试

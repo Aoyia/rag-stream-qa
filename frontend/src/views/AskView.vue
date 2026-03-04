@@ -5,6 +5,7 @@ import { listCollections, askStream, type CollectionItem, type AskResponse } fro
 
 const collections = ref<CollectionItem[]>([])
 const selectedCollection = ref('default')
+const chatModel = ref('qwen-plus')
 const question = ref('')
 const loading = ref(false)
 const streaming = ref(false)
@@ -59,6 +60,11 @@ const collectionOptions = computed(() =>
   collections.value.map((c) => ({ label: `${c.name} (${c.count} 条)`, value: c.name }))
 )
 
+const chatModelOptions = [
+  { label: '千问', value: 'qwen-plus' },
+  { label: 'Gemini', value: 'gemini-1.5-flash' },
+]
+
 function sourceBasename(path: string) {
   if (!path) return '未知'
   const last = path.replace(/\\/g, '/').split('/').pop()
@@ -89,7 +95,9 @@ async function submit() {
         Message.error(err)
         loading.value = false
         streaming.value = false
-      }
+      },
+      undefined,
+      chatModel.value
     )
   } catch (e) {
     error.value = e instanceof Error ? e.message : '请求失败'
@@ -116,7 +124,16 @@ async function submit() {
             :options="collectionOptions.length ? collectionOptions : [{ label: 'default', value: 'default' }]"
             placeholder="选择知识库"
             allow-clear
-            class="max-w-xs"
+            class="max-w-xs border-mdn-border text-mdn-text"
+          />
+        </div>
+        <div>
+          <label class="mb-2 block text-sm font-medium text-mdn-text">对话模型</label>
+          <a-select
+            v-model="chatModel"
+            :options="chatModelOptions"
+            placeholder="选择对话模型"
+            class="max-w-xs border-mdn-border text-mdn-text"
           />
         </div>
         <div>
