@@ -11,6 +11,7 @@
 - **后端**：Python 3.10+ / FastAPI / LangChain / Chroma / 千问 DashScope（对话 + Embedding）
 - **前端**：Vue 3 / TypeScript / Vite 4；UI 组件用 **Arco Design Vue**（字节），布局与样式用 **Tailwind CSS**；整体风格仿 **MDN**（深色顶栏、橙色强调、白底文档区块）；开发时代理到后端 8000
 - **配置**：后端从 `backend/.env` 读 `DASHSCOPE_API_KEY`、`CHAT_MODEL`（默认 qwen-plus）、`CHROMA_PERSIST_DIR` 等
+- **约定**：开发前先阅读 `docs/项目需求文档.md` 与 `docs/前后端技术文档.md`，了解项目定位、需求与技术栈，确定会改动的点，并且修改技术文档中对应内容，再进行开发
 
 ## 目录与关键文件
 
