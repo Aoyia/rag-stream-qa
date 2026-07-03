@@ -10,6 +10,10 @@ backend/.env
 AI-Powered-Document-Q-A-System/
 rag-document-qa/
 
+# 本地文档与示例知识库（仅本地使用）
+docs/
+sample-knowledge/
+
 # Python
 __pycache__/
 *.py[cod]
