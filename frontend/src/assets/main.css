@@ -31,15 +31,7 @@
   }
 }
 
-/* 主按钮改为 MDN 橙色 */
-.arco-btn-primary {
-  background-color: var(--mdn-accent) !important;
-  border-color: var(--mdn-accent) !important;
-}
-.arco-btn-primary:hover {
-  background-color: var(--mdn-accent-hover) !important;
-  border-color: var(--mdn-accent-hover) !important;
-}
+/* 主按钮颜色现在直接由 Arco 主题与 --mdn-accent 自适应控制 */
 
 /* 内容区链接使用 MDN 橙色 */
 .markdown-body a {

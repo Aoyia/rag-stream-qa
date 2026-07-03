@@ -1,44 +1,57 @@
-"""千问 DashScope 文本向量化，供 Chroma / LangChain 使用。"""
+"""统一文本向量化服务，对接大模型抽象层与本地 BGE 模型。"""
+
+import os
 
 from langchain_core.embeddings import Embeddings
-
-import dashscope
-from dashscope import TextEmbedding
-
+from langchain_community.embeddings import HuggingFaceEmbeddings
 from app.config import get_settings
+from app.services.llm.factory import LLMFactory
+
+# 单例缓存，防止重复加载神经网络模型到内存中导致高频 IO 瓶颈
+_local_embeddings_instance = None
 
 
-def _call_embedding(texts: list[str]) -> list[list[float]]:
-    settings = get_settings()
-    if not settings.DASHSCOPE_API_KEY:
-        raise ValueError("DASHSCOPE_API_KEY 未配置")
-    dashscope.api_key = settings.DASHSCOPE_API_KEY
-
-    batch_size = 25
-    all_embeddings: list[list[float]] = []
-    for i in range(0, len(texts), batch_size):
-        batch = texts[i : i + batch_size]
-        resp = TextEmbedding.call(
-            model=settings.EMBEDDING_MODEL,
-            input=batch,
+def _get_local_embeddings(model_name: str) -> HuggingFaceEmbeddings:
+    global _local_embeddings_instance
+    if _local_embeddings_instance is None:
+        _local_embeddings_instance = HuggingFaceEmbeddings(
+            model_name=model_name,
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
         )
-        if resp.status_code != 200:
-            raise RuntimeError(f"Embedding 调用失败: {resp.code} {resp.message}")
-        for item in resp.output.get("embeddings", []):
-            all_embeddings.append(item["embedding"])
-    return all_embeddings
+    return _local_embeddings_instance
 
 
-class DashScopeEmbeddings(Embeddings):
-    """LangChain Embeddings 接口，内部调用 DashScope。"""
+class UnifiedEmbeddings(Embeddings):
+    """统一实现 LangChain Embeddings 接口。
+
+    支持调用云端 LLM 抽象层或运行本地轻量级模型 (bge)。
+    """
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        return _call_embedding(texts)
+        if not texts:
+            return []
+        settings = get_settings()
+        if settings.EMBEDDING_PROVIDER == "local":
+            local_emb = _get_local_embeddings(settings.EMBEDDING_MODEL)
+            return local_emb.embed_documents(texts)
+
+        llm = LLMFactory.get_llm(provider=settings.EMBEDDING_PROVIDER)
+        return llm.get_embeddings(texts)
 
     def embed_query(self, text: str) -> list[float]:
-        return _call_embedding([text])[0]
+        if not text:
+            return []
+        settings = get_settings()
+        if settings.EMBEDDING_PROVIDER == "local":
+            local_emb = _get_local_embeddings(settings.EMBEDDING_MODEL)
+            return local_emb.embed_query(text)
+
+        llm = LLMFactory.get_llm(provider=settings.EMBEDDING_PROVIDER)
+        return llm.get_embedding(text)
 
 
-def get_embedding_fn() -> DashScopeEmbeddings:
+def get_embedding_fn() -> UnifiedEmbeddings:
     """返回可在 Chroma / LangChain 中使用的 Embeddings 实例。"""
-    return DashScopeEmbeddings()
+    return UnifiedEmbeddings()
+

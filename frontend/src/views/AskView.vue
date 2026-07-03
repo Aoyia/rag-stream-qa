@@ -1,234 +1,280 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
-import { listCollections, askStream, type CollectionItem, type AskResponse } from '@/api/kb'
+import { useChatStore } from '@/stores/chat'
+import { useCollectionsStore } from '@/stores/collections'
+import ChatSidebar from '@/components/ChatSidebar.vue'
+import ChatMessage from '@/components/ChatMessage.vue'
+import ChatInput from '@/components/ChatInput.vue'
 
-const collections = ref<CollectionItem[]>([])
+const chatStore = useChatStore()
+const collectionsStore = useCollectionsStore()
+
 const selectedCollection = ref('default')
-const chatModel = ref('qwen-plus')
-const question = ref('')
-const loading = ref(false)
-const streaming = ref(false)
-const result = ref<AskResponse | null>(null)
-const error = ref('')
-const answerHtml = ref('')
-const streamedText = ref('')
+const chatModel = ref('qwen3.7-plus')
+const messagesContainer = ref<HTMLElement | null>(null)
 
-async function renderAnswer(text: string) {
-  if (!text) {
-    answerHtml.value = ''
-    return
-  }
-  try {
-    const { marked } = await import('marked')
-    const DOMPurify = (await import('dompurify')).default
-    const out = marked.parse(text, { gfm: true, breaks: true })
-    const html = typeof out === 'string' ? out : await out
-    answerHtml.value = DOMPurify.sanitize(html)
-  } catch {
-    answerHtml.value = text.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')
-  }
-}
-
-watch(
-  [result, streamedText],
-  () => {
-    const text = streaming.value ? streamedText.value : (result.value?.answer ?? '')
-    if (text) renderAnswer(text)
-    else answerHtml.value = ''
-  },
-  { immediate: true }
-)
-
-async function loadCollections() {
-  try {
-    collections.value = await listCollections()
-    if (collections.value.length && !collections.value.find((c) => c.name === selectedCollection.value)) {
-      selectedCollection.value = collections.value[0]?.name ?? 'default'
-    }
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : '加载知识库失败'
-    Message.error(error.value ?? '加载知识库失败')
-  }
-}
-
-onMounted(loadCollections)
-
-const canAsk = computed(() => question.value.trim().length > 0 && selectedCollection.value)
+const messages = computed(() => chatStore.currentMessages)
+const isLoading = computed(() => chatStore.isLoading)
+const isStreaming = computed(() => chatStore.isStreaming)
+const currentConversation = computed(() => chatStore.currentConversation)
 
 const collectionOptions = computed(() =>
-  collections.value.map((c) => ({ label: `${c.name} (${c.count} 条)`, value: c.name }))
+  collectionsStore.collections.map((c) => ({ label: `${c.name} (${c.count} 条)`, value: c.name }))
 )
 
 const chatModelOptions = [
-  { label: '千问', value: 'qwen-plus' },
+  { label: '千问', value: 'qwen3.7-plus' },
   { label: 'Gemini', value: 'gemini-1.5-flash' },
 ]
 
-function sourceBasename(path: string) {
-  if (!path) return '未知'
-  const last = path.replace(/\\/g, '/').split('/').pop()
-  return last || path
+async function loadData() {
+  try {
+    await Promise.all([
+      collectionsStore.ensureLoaded(),
+      chatStore.loadConversations(),
+    ])
+
+    // 如果有会话，选中第一个；否则创建一个新的
+    const firstConv = chatStore.conversations[0]
+    if (firstConv) {
+      await chatStore.selectConversation(firstConv.id)
+    } else {
+      await chatStore.createNewConversation('新对话', selectedCollection.value)
+    }
+  } catch (e) {
+    console.error('加载数据失败', e)
+  }
 }
 
-async function submit() {
-  if (!canAsk.value || loading.value) return
-  loading.value = true
-  streaming.value = true
-  error.value = ''
-  result.value = null
-  streamedText.value = ''
+onMounted(loadData)
+
+// 自动滚动到底部
+watch(
+  () => messages.value.length,
+  async () => {
+    await nextTick()
+    if (messagesContainer.value) {
+      messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
+    }
+  }
+)
+
+watch(
+  () => messages.value[messages.value.length - 1]?.content,
+  async () => {
+    await nextTick()
+    if (messagesContainer.value) {
+      messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
+    }
+  }
+)
+
+async function handleSend(question: string) {
   try {
-    await askStream(
-      question.value.trim(),
-      selectedCollection.value,
-      (delta) => {
-        streamedText.value += delta
-      },
-      (sources) => {
-        result.value = { answer: streamedText.value, sources }
-        loading.value = false
-        streaming.value = false
-      },
-      (err) => {
-        error.value = err
-        Message.error(err)
-        loading.value = false
-        streaming.value = false
-      },
-      undefined,
-      chatModel.value
-    )
+    await chatStore.sendMessageStream(question, {
+      chatModel: chatModel.value,
+    })
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '请求失败'
-    Message.error(error.value ?? '请求失败')
-    loading.value = false
-    streaming.value = false
+    const msg = e instanceof Error ? e.message : '发送失败'
+    Message.error(msg)
+  }
+}
+
+async function handleNewChat() {
+  try {
+    await chatStore.createNewConversation('新对话', selectedCollection.value)
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : '创建会话失败'
+    Message.error(msg)
   }
 }
 </script>
 
 <template>
-  <div class="space-y-12">
-    <header class="space-y-2">
-      <h1 class="text-2xl font-semibold tracking-tight text-mdn-text sm:text-3xl">知识库问答</h1>
-      <p class="text-sm text-mdn-muted">选择知识库后输入问题，将基于当前知识库生成回答。</p>
-    </header>
-
-    <a-card class="page-card">
-      <div class="space-y-8">
-        <div>
-          <label class="mb-2 block text-sm font-medium text-mdn-text">选择知识库</label>
+  <div class="chat-page">
+    <!-- 顶部工具栏 -->
+    <div class="chat-toolbar">
+      <div class="toolbar-left">
+        <h1 class="page-title">知识库问答</h1>
+      </div>
+      <div class="toolbar-right">
+        <div class="toolbar-item">
+          <label class="toolbar-label">知识库</label>
           <a-select
             v-model="selectedCollection"
             :options="collectionOptions.length ? collectionOptions : [{ label: 'default', value: 'default' }]"
-            placeholder="选择知识库"
-            allow-clear
-            class="max-w-xs border-mdn-border text-mdn-text"
+            size="small"
+            style="width: 160px"
           />
         </div>
-        <div>
-          <label class="mb-2 block text-sm font-medium text-mdn-text">对话模型</label>
+        <div class="toolbar-item">
+          <label class="toolbar-label">模型</label>
           <a-select
             v-model="chatModel"
             :options="chatModelOptions"
-            placeholder="选择对话模型"
-            class="max-w-xs border-mdn-border text-mdn-text"
+            size="small"
+            style="width: 140px"
           />
-        </div>
-        <div>
-          <label class="mb-2 block text-sm font-medium text-mdn-text">你的问题</label>
-          <a-textarea
-            v-model="question"
-            :auto-size="{ minRows: 4 }"
-            placeholder="输入问题，基于当前知识库回答..."
-            allow-clear
-          />
-        </div>
-        <div class="pt-2">
-          <a-button type="primary" size="large" :disabled="!canAsk" :loading="loading" @click="submit">
-            {{ loading ? '回答中…' : '提问' }}
-          </a-button>
         </div>
       </div>
-    </a-card>
+    </div>
 
-    <a-alert v-if="error" type="error" :message="error" class="rounded" />
+    <!-- 主内容区 -->
+    <div class="chat-main">
+      <!-- 左侧会话列表 -->
+      <ChatSidebar />
 
-    <a-card v-if="result || streaming" title="回答" class="page-card">
-      <template v-if="streaming" #extra>
-        <span class="text-sm text-mdn-muted">···</span>
-      </template>
-      <div class="answer markdown-body min-h-[2em] text-mdn-text" v-html="answerHtml"></div>
-      <template v-if="result?.sources?.length">
-        <h3 class="mb-4 mt-10 border-t border-mdn-border pt-6 text-sm font-semibold text-mdn-text">参考来源</h3>
-        <ul class="space-y-4">
-          <li
-            v-for="(s, i) in result.sources"
-            :key="i"
-            class="rounded border border-mdn-border bg-mdn-block p-4 text-sm"
-          >
-            <span class="block truncate font-medium text-mdn-text" :title="s.path">
-              {{ i + 1 }}. {{ sourceBasename(s.path) }}
-            </span>
-            <p class="mt-2 line-clamp-3 text-mdn-muted">{{ s.snippet }}</p>
-          </li>
-        </ul>
-      </template>
-    </a-card>
+      <!-- 右侧聊天区 -->
+      <div class="chat-area">
+        <!-- 消息列表 -->
+        <div ref="messagesContainer" class="messages-container">
+          <div class="messages-inner">
+            <div v-if="messages.length === 0" class="empty-chat">
+              <div class="empty-icon">💬</div>
+              <h2>开始对话</h2>
+              <p>选择知识库后，在下方输入你的问题</p>
+            </div>
+
+            <ChatMessage
+              v-for="msg in messages"
+              :key="msg.id"
+              :message="msg"
+            />
+          </div>
+        </div>
+
+        <!-- 输入框外层悬浮定位 -->
+        <div class="input-area-wrapper">
+          <div class="input-area-inner">
+            <ChatInput
+              :loading="isLoading || isStreaming"
+              @send="handleSend"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.answer.markdown-body :deep(h1) {
-  font-size: 1.25rem;
-  margin: 0.75em 0 0.5em;
+.chat-page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
-.answer.markdown-body :deep(h2) {
-  font-size: 1.1rem;
-  margin: 0.6em 0 0.4em;
+
+.chat-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+  background: var(--color-bg-2);
+  border-bottom: 1px solid var(--color-border-2);
+  flex-shrink: 0;
+  z-index: 5;
 }
-.answer.markdown-body :deep(h3) {
-  font-size: 1rem;
-  margin: 0.5em 0 0.3em;
-}
-.answer.markdown-body :deep(p) {
-  margin: 0.5em 0;
-  line-height: 1.6;
-}
-.answer.markdown-body :deep(ul),
-.answer.markdown-body :deep(ol) {
-  margin: 0.5em 0;
-  padding-left: 1.5em;
-}
-.answer.markdown-body :deep(li) {
-  margin: 0.25em 0;
-}
-.answer.markdown-body :deep(code) {
-  background: var(--mdn-code-bg);
-  padding: 0.2em 0.4em;
-  border-radius: 2px;
-  font-size: 0.9em;
-}
-.answer.markdown-body :deep(pre) {
-  background: var(--mdn-block-bg);
-  padding: 0.75rem;
-  border-radius: 4px;
-  border: 1px solid var(--mdn-border);
-  overflow-x: auto;
-  margin: 0.5em 0;
-}
-.answer.markdown-body :deep(pre code) {
-  background: none;
-  padding: 0;
-}
-.answer.markdown-body :deep(blockquote) {
-  border-left: 4px solid var(--mdn-accent);
-  margin: 0.5em 0;
-  padding-left: 1em;
-  color: var(--mdn-text-secondary);
-}
-.answer.markdown-body :deep(strong) {
+
+.toolbar-left .page-title {
+  font-size: 16px;
   font-weight: 600;
+  color: var(--color-text-1);
+  margin: 0;
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.toolbar-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbar-label {
+  font-size: 13px;
+  color: var(--color-text-2);
+  white-space: nowrap;
+}
+
+.chat-main {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+.chat-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  background: #f7f8fa; /* 经典企业级冷灰底色 */
+}
+
+.messages-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 0 140px 0; /* 底部预留 140px 高度给悬浮输入卡片，防止遮挡消息 */
+}
+
+.messages-inner {
+  max-width: 850px;
+  margin: 0 auto;
+  width: 100%;
+  padding: 0 16px;
+}
+
+.empty-chat {
+  margin-top: 100px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-3);
+}
+
+.empty-icon {
+  font-size: 48px;
+  margin-bottom: 16px;
+}
+
+.empty-chat h2 {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text-2);
+  margin: 0 0 8px 0;
+}
+
+.empty-chat p {
+  font-size: 14px;
+  margin: 0;
+}
+
+.input-area-wrapper {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 120px;
+  background: linear-gradient(to top, #f7f8fa 65%, rgba(247, 248, 250, 0) 100%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 24px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.input-area-inner {
+  width: 100%;
+  max-width: 800px;
+  padding: 0 24px;
+  pointer-events: auto;
 }
 </style>

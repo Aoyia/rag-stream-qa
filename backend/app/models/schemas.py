@@ -6,6 +6,8 @@ class IngestBody(BaseModel):
 
     path: str = Field(..., description="本地目录路径")
     collection_name: str = Field(default="default", description="知识库/集合名")
+    chunk_size: int | None = Field(default=None, description="分块大小，不传则用全局默认")
+    chunk_overlap: int | None = Field(default=None, description="分块重叠，不传则用全局默认")
 
 
 class IngestFileResponse(BaseModel):
@@ -106,6 +108,7 @@ class EvalRunDetail(BaseModel):
     retrieval_rank: int | None = Field(default=None, description="第一个命中来源的排名 1-based，未命中为 None")
     answer_pass: bool = Field(description="答案是否包含至少一个期望要点")
     hit_points: list[str] = Field(default_factory=list, description="命中的期望要点")
+    error: str | None = Field(default=None, description="该用例执行出错时的错误信息")
 
 
 class EvalRunResponse(BaseModel):
@@ -115,3 +118,75 @@ class EvalRunResponse(BaseModel):
     total_cases: int
     summary: dict = Field(description="hit_at_k_rate, mrr, point_pass_rate")
     details: list[EvalRunDetail] = Field(default_factory=list)
+
+
+# ---------- 会话管理 ----------
+
+
+class ConversationCreate(BaseModel):
+    """创建会话请求。"""
+
+    title: str = Field(default="新对话", description="会话标题")
+    collection_name: str = Field(default="default", description="关联知识库")
+
+
+class Conversation(BaseModel):
+    """会话信息。"""
+
+    id: str
+    title: str
+    collection_name: str
+    message_count: int = Field(default=0, description="消息数量")
+    created_at: str
+    updated_at: str
+
+
+class ConversationListResponse(BaseModel):
+    """会话列表响应。"""
+
+    conversations: list[Conversation]
+    total: int
+
+
+class Message(BaseModel):
+    """消息信息。"""
+
+    id: str
+    role: str = Field(description="user / assistant")
+    content: str
+    sources: list[dict] = Field(default_factory=list, description="参考来源（仅 assistant 有）")
+    created_at: str
+
+
+class ConversationDetailResponse(BaseModel):
+    """会话详情响应。"""
+
+    id: str
+    title: str
+    collection_name: str
+    created_at: str
+    updated_at: str
+    messages: list[Message] = Field(default_factory=list)
+
+
+class ConversationMessageRequest(BaseModel):
+    """向会话追加消息（多轮问答）请求。"""
+
+    question: str = Field(..., min_length=1, description="用户问题")
+    top_k: int | None = Field(default=None, description="检索条数")
+    chat_model: str | None = Field(default=None, description="对话模型")
+    stream: bool = Field(default=False, description="是否流式输出")
+
+
+class ConversationMessageResponse(BaseModel):
+    """会话消息响应。"""
+
+    message: Message
+    conversation_id: str
+
+
+class DeleteResponse(BaseModel):
+    """通用删除响应。"""
+
+    success: bool
+    message: str

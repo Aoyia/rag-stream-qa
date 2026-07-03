@@ -1,73 +1,102 @@
-"""RAG 问答：检索 + 千问或 Gemini 生成。"""
-
-import dashscope
-from dashscope import Generation
+"""RAG 问答：检索并调用大模型生成回答。"""
 
 from app.config import get_settings
 from app.services.store import similarity_search
-from app.services import gemini as gemini_service
+from app.services import history
+from app.services.llm.factory import LLMFactory
 
 SYSTEM_PROMPT = """你是一个基于知识库的问答助手。请严格根据下面提供的「参考内容」回答用户问题。
-如果参考内容中没有相关信息，请明确说「根据当前知识库无法回答」，不要编造内容。
-回答请简洁、准确，必要时可引用来源。"""
+
+【核心规则】
+1. 回答的观点和事实必须完全基于提供的「参考内容」，不要编造或掺杂外部知识。
+2. 如果参考内容中没有相关信息，请明确说「根据当前知识库无法回答」。
+3. 必须在回答的句末或段落末尾，使用对应文献的编号进行行内引用标注，格式为 [1]、[2] 等。例如：“FastAPI 是一个现代的高性能 Web 框架[1]。”
+4. 回答请简洁、准确，排版清晰。"""
 
 
 def _build_messages(question: str, context_docs: list) -> list[dict]:
-    context = "\n\n---\n\n".join(
-        d.page_content for d in context_docs
-    )
+    """构建单轮问答的 messages。"""
+    context_parts = []
+    for idx, doc in enumerate(context_docs, 1):
+        source_name = doc.metadata.get("source", "")
+        file_name = source_name.split("/")[-1] if "/" in source_name else source_name
+        context_parts.append(f"【文献 {idx}】(来源: {file_name})\n{doc.page_content}")
+    context = "\n\n---\n\n".join(context_parts)
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": f"【参考内容】\n{context}\n\n【用户问题】\n{question}"},
     ]
 
 
-def _is_gemini(chat_model: str | None) -> bool:
-    """约定：chat_model 为 gemini / gemini-1.5-flash / gemini-1.5-pro 等时走 Gemini。"""
-    if not chat_model or not isinstance(chat_model, str):
-        return False
-    return chat_model.strip().lower().startswith("gemini")
+def _build_messages_with_history(
+    question: str,
+    context_docs: list,
+    history_messages: list[dict],
+) -> list[dict]:
+    """构建带历史对话的 messages。
+
+    时序优化：
+    1. System Prompt（系统背景）
+    2. 历史会话内容（按照纯净的历史时间线正序追加）
+    3. 将当前的“参考内容”与“用户问题”打包放入最后一条 User 消息
+    """
+    context_parts = []
+    for idx, doc in enumerate(context_docs, 1):
+        source_name = doc.metadata.get("source", "")
+        file_name = source_name.split("/")[-1] if "/" in source_name else source_name
+        context_parts.append(f"【文献 {idx}】(来源: {file_name})\n{doc.page_content}")
+    context = "\n\n---\n\n".join(context_parts)
+
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+    ]
+
+    # 追加历史会话内容
+    if history_messages:
+        messages.extend(history_messages)
+
+    # 在最末尾紧跟当前最新的参考内容与提问，保证高遵循度并保持时序纯净
+    messages.append({
+        "role": "user",
+        "content": f"【参考内容】\n{context}\n\n【用户问题】\n{question}\n\n请严格基于上述参考内容回答我的问题。",
+    })
+
+    return messages
 
 
-def ask(question: str, collection_name: str = "default", top_k: int | None = None, chat_model: str | None = None) -> tuple[str, list[dict]]:
+def ask(
+    question: str,
+    collection_name: str = "default",
+    top_k: int | None = None,
+    chat_model: str | None = None,
+    conversation_id: str | None = None,
+) -> tuple[str, list[dict]]:
     """
     执行 RAG 问答。返回 (answer, sources)。
-    sources 为 [{"path": str, "snippet": str}, ...]
-    chat_model 为 None 或 qwen 系列用千问；为 gemini 系列用 Gemini。
     """
     settings = get_settings()
-    effective_model = (chat_model or "").strip() or settings.DEFAULT_CHAT_MODEL
+    effective_model = (chat_model or "").strip() or settings.CHAT_MODEL or settings.DEFAULT_CHAT_MODEL
 
     docs = similarity_search(collection_name, question, k=top_k)
     if not docs:
         return "当前知识库暂无相关内容，无法基于已有资料回答。请先接入文档。", []
 
-    messages = _build_messages(question, docs)
+    # 构建 messages
+    if conversation_id:
+        # 多轮对话：加载历史消息
+        history_messages = history.get_messages_for_llm(
+            conversation_id,
+            window_size=settings.HISTORY_WINDOW_SIZE,
+        )
+        messages = _build_messages_with_history(question, docs, history_messages)
+    else:
+        # 单轮问答
+        messages = _build_messages(question, docs)
 
-    if _is_gemini(effective_model):
-        answer = gemini_service.chat(messages, model=effective_model)
-        return answer, _sources_from_docs(docs)
-    # 千问
-    if not settings.DASHSCOPE_API_KEY:
-        raise ValueError("DASHSCOPE_API_KEY 未配置")
-    dashscope.api_key = settings.DASHSCOPE_API_KEY
-    resp = Generation.call(
-        model=settings.CHAT_MODEL,
-        messages=messages,
-    )
-    if resp.status_code != 200:
-        raise RuntimeError(f"千问调用失败: {resp.code} {resp.message}")
-    output = getattr(resp, "output", None)
-    if output is None:
-        raise RuntimeError("千问返回无 output，请检查模型与 API")
-    answer = getattr(output, "text", None) or ""
-    if not answer:
-        choices = getattr(output, "choices", None) or []
-        if not choices:
-            raise RuntimeError("千问返回无 text 且无 choices，请检查模型与 API（可尝试 .env 中 CHAT_MODEL=qwen-turbo）")
-        msg = getattr(choices[0], "message", None)
-        if msg is not None:
-            answer = getattr(msg, "content", None) or ""
+    # 通过 LLMFactory 动态生产大模型服务进行对话
+    llm = LLMFactory.get_llm(chat_model=effective_model)
+    answer = llm.chat(messages, stream=False)
+    
     return answer, _sources_from_docs(docs)
 
 
@@ -78,13 +107,18 @@ def _sources_from_docs(docs):
     ]
 
 
-def ask_stream(question: str, collection_name: str = "default", top_k: int | None = None, chat_model: str | None = None):
+def ask_stream(
+    question: str,
+    collection_name: str = "default",
+    top_k: int | None = None,
+    chat_model: str | None = None,
+    conversation_id: str | None = None,
+):
     """
-    流式 RAG 问答。yield {"delta": ...} 与 {"sources": ...}，与现有格式一致。
-    chat_model 为 None 或 qwen 系列用千问；为 gemini 系列用 Gemini。
+    流式 RAG 问答。yield {"delta": ...} 与 {"sources": ...}。
     """
     settings = get_settings()
-    effective_model = (chat_model or "").strip() or settings.DEFAULT_CHAT_MODEL
+    effective_model = (chat_model or "").strip() or settings.CHAT_MODEL or settings.DEFAULT_CHAT_MODEL
 
     docs = similarity_search(collection_name, question, k=top_k)
     if not docs:
@@ -92,35 +126,23 @@ def ask_stream(question: str, collection_name: str = "default", top_k: int | Non
         yield {"sources": []}
         return
 
-    messages = _build_messages(question, docs)
+    # 构建 messages
+    if conversation_id:
+        # 多轮对话：加载历史消息
+        history_messages = history.get_messages_for_llm(
+            conversation_id,
+            window_size=settings.HISTORY_WINDOW_SIZE,
+        )
+        messages = _build_messages_with_history(question, docs, history_messages)
+    else:
+        # 单轮问答
+        messages = _build_messages(question, docs)
 
-    if _is_gemini(effective_model):
-        for event in gemini_service.chat_stream(messages, model=effective_model):
-            yield event
-        yield {"sources": _sources_from_docs(docs)}
-        return
-    # 千问
-    if not settings.DASHSCOPE_API_KEY:
-        raise ValueError("DASHSCOPE_API_KEY 未配置")
-    dashscope.api_key = settings.DASHSCOPE_API_KEY
-    stream = Generation.call(
-        model=settings.CHAT_MODEL,
-        messages=messages,
-        stream=True,
-    )
-    for rsp in stream:
-        if getattr(rsp, "status_code", 0) != 200:
-            raise RuntimeError(f"千问调用失败: {getattr(rsp, 'code', '')} {getattr(rsp, 'message', '')}")
-        output = getattr(rsp, "output", None)
-        if not output:
-            continue
-        text = getattr(output, "text", None) or ""
-        if not text and getattr(output, "choices", None):
-            choices = output.choices
-            if choices:
-                msg = getattr(choices[0], "message", None)
-                if msg is not None:
-                    text = getattr(msg, "content", None) or ""
-        if text:
-            yield {"delta": text}
+    # 通过 LLMFactory 动态生成流式对话
+    llm = LLMFactory.get_llm(chat_model=effective_model)
+    response_stream = llm.chat(messages, stream=True)
+    
+    for event in response_stream:
+        yield event
+        
     yield {"sources": _sources_from_docs(docs)}

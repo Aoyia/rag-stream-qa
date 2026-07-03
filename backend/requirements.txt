@@ -21,3 +21,10 @@ pydantic-settings>=2.0.0
 
 # tests
 pytest>=7.0.0
+
+# OpenAI 兼容客户端
+openai>=1.0.0
+socksio>=1.0.0
+sentence-transformers>=2.2.0
+
+

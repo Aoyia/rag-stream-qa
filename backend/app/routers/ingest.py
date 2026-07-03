@@ -35,7 +35,7 @@ def ingest_path(body: IngestBody):
         docs = load_from_directory(resolved)
         if not docs:
             raise HTTPException(status_code=400, detail="目录下未发现支持的文档（PDF/MD/TXT）或路径无效")
-        count = add_documents(body.collection_name, docs)
+        count = add_documents(body.collection_name, docs, chunk_size=body.chunk_size, chunk_overlap=body.chunk_overlap)
         return {"collection_name": body.collection_name, "documents": len(docs), "chunks": count}
     except HTTPException:
         raise
@@ -47,6 +47,8 @@ def ingest_path(body: IngestBody):
 async def ingest_upload(
     file: UploadFile = File(...),
     collection_name: str = Form("default"),
+    chunk_size: int | None = Form(default=None),
+    chunk_overlap: int | None = Form(default=None),
 ):
     """上传单个文件并写入指定知识库。"""
     settings = get_settings()
@@ -60,7 +62,7 @@ async def ingest_upload(
         docs = load_single_file(path)
         if not docs:
             raise HTTPException(status_code=400, detail="不支持的文件类型或无法解析（仅支持 PDF/MD/TXT）")
-        chunks = add_documents(collection_name, docs)
+        chunks = add_documents(collection_name, docs, chunk_size=chunk_size, chunk_overlap=chunk_overlap)
         return IngestFileResponse(filename=file.filename or "upload", chunks=chunks, collection_name=collection_name)
     finally:
         if path and os.path.exists(path):

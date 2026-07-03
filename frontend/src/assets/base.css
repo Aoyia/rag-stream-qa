@@ -1,18 +1,18 @@
-/* MDN 风格色板与基础 */
+/* 字节 Arco / 飞书风格色板与基础 */
 :root {
-  --mdn-header-bg: #1b1b1b;
-  --mdn-header-text: #fff;
-  --mdn-header-text-muted: rgba(255, 255, 255, 0.85);
-  --mdn-accent: #ff6b35;
-  --mdn-accent-hover: #ff8555;
-  --mdn-body-bg: #f7f7f7;
-  --mdn-content-bg: #fff;
-  --mdn-text: #1b1b1b;
-  --mdn-text-secondary: #4e4e4e;
-  --mdn-border: #e2e2e2;
-  --mdn-border-strong: #c4c4c4;
-  --mdn-code-bg: #f0f0f0;
-  --mdn-block-bg: #f0f0f0;
+  --mdn-header-bg: #ffffff;
+  --mdn-header-text: #1d2129;
+  --mdn-header-text-muted: #4e5969;
+  --mdn-accent: #165dff;
+  --mdn-accent-hover: #4080ff;
+  --mdn-body-bg: #f2f3f5;
+  --mdn-content-bg: #ffffff;
+  --mdn-text: #1d2129;
+  --mdn-text-secondary: #4e5969;
+  --mdn-border: #e5e6eb;
+  --mdn-border-strong: #c9cdd4;
+  --mdn-code-bg: #f2f3f5;
+  --mdn-block-bg: #f2f3f5;
 }
 
 *,

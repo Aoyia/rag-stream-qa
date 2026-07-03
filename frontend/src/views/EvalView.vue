@@ -3,17 +3,18 @@ import { ref, computed, onMounted } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import type { TableColumnData } from '@arco-design/web-vue/es/table/interface'
 import {
-  listCollections,
   listEvalSets,
   runEval,
   retrieve,
-  type CollectionItem,
+  listEvalRuns,
   type EvalSetItem,
   type EvalRunResponse,
+  type EvalRunRecord,
   type RetrieveDocument,
 } from '@/api/kb'
+import { useCollectionsStore } from '@/stores/collections'
 
-const collections = ref<CollectionItem[]>([])
+const collectionsStore = useCollectionsStore()
 const evalSets = ref<EvalSetItem[]>([])
 const selectedCollection = ref('default')
 const selectedSet = ref('')
@@ -21,6 +22,8 @@ const evalTopK = ref<number | ''>(5)
 const evalLoading = ref(false)
 const evalResult = ref<EvalRunResponse | null>(null)
 const evalError = ref('')
+
+const evalHistory = ref<EvalRunRecord[]>([])
 
 const retrieveQuestion = ref('')
 const retrieveTopK = ref<number | ''>(3)
@@ -30,11 +33,11 @@ const retrieveError = ref('')
 
 async function loadData() {
   try {
-    const [cols, sets] = await Promise.all([listCollections(), listEvalSets()])
-    collections.value = cols
+    const [, sets, runs] = await Promise.all([collectionsStore.ensureLoaded(), listEvalSets(), listEvalRuns()])
     evalSets.value = sets
-    if (collections.value.length && !collections.value.find((c) => c.name === selectedCollection.value)) {
-      selectedCollection.value = collections.value[0]?.name ?? 'default'
+    evalHistory.value = runs
+    if (collectionsStore.collections.length && !collectionsStore.collections.find((c) => c.name === selectedCollection.value)) {
+      selectedCollection.value = collectionsStore.collections[0]?.name ?? 'default'
     }
     if (evalSets.value.length && !selectedSet.value) {
       const first = evalSets.value[0]
@@ -60,7 +63,7 @@ const evalSetOptions = computed(() =>
   }))
 )
 const collectionOptions = computed(() =>
-  collections.value.map((c) => ({ label: `${c.name} (${c.count} 条)`, value: c.name }))
+  collectionsStore.collections.map((c) => ({ label: `${c.name} (${c.count} 条)`, value: c.name }))
 )
 
 async function runEvaluation() {
@@ -74,6 +77,8 @@ async function runEvaluation() {
       evalTopK.value === '' ? undefined : Number(evalTopK.value),
       selectedCollection.value
     )
+    // 刷新历史记录
+    listEvalRuns().then((runs) => { evalHistory.value = runs }).catch(() => {})
   } catch (e) {
     evalError.value = e instanceof Error ? e.message : '评估运行失败'
     Message.error(evalError.value)
@@ -120,6 +125,7 @@ const evalTableColumns: TableColumnData[] = [
   { title: '排名', dataIndex: 'retrieval_rank_str', width: 80 },
   { title: '答案通过', dataIndex: 'answer_pass_str', width: 90 },
   { title: '命中要点', dataIndex: 'hit_points_str', ellipsis: true, tooltip: true },
+  { title: '错误', dataIndex: 'error_str', ellipsis: true, tooltip: true, width: 120 },
 ]
 const evalTableData = computed(() => {
   if (!evalResult.value?.details) return []
@@ -130,45 +136,54 @@ const evalTableData = computed(() => {
     retrieval_rank_str: d.retrieval_rank ?? '-',
     answer_pass_str: d.answer_pass ? '是' : '否',
     hit_points_str: d.hit_points.join(', ') || '-',
+    error_str: d.error ?? '-',
   }))
 })
 </script>
 
 <template>
-  <div class="space-y-12">
+  <div class="space-y-12 max-w-4xl mx-auto py-10 px-6 overflow-y-auto h-full">
     <header class="space-y-2">
       <h1 class="text-2xl font-semibold tracking-tight text-mdn-text sm:text-3xl">检索与评估</h1>
       <p class="text-sm text-mdn-muted">在页面上测试「仅检索」和「运行评估」功能，无需调接口。</p>
     </header>
 
-    <a-card title="运行评估" class="page-card">
+    <a-card title="运行评估" class="page-card" :bordered="false" style="box-shadow: 0 4px 166px rgba(0, 0, 0, 0.03);">
       <div class="space-y-8">
-        <div class="grid gap-6 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end lg:gap-6">
-          <div class="min-w-0 sm:min-w-[180px]">
-            <label class="mb-2 block text-sm font-medium text-mdn-text">评估集</label>
-            <a-select
-              v-model="selectedSet"
-              :options="evalSetOptions"
-              placeholder="选择评估集"
-              allow-clear
-              :disabled="!evalSets.length"
-              class="w-full"
-            />
-          </div>
-          <div class="min-w-0 sm:min-w-[160px]">
-            <label class="mb-2 block text-sm font-medium text-mdn-text">知识库</label>
-            <a-select v-model="selectedCollection" :options="collectionOptions" placeholder="选择知识库" allow-clear class="w-full" />
-          </div>
-          <div class="w-28">
-            <label class="mb-2 block text-sm font-medium text-mdn-text">top_k</label>
-            <a-inputNumber v-model="evalTopK" :min="1" :max="20" placeholder="5" class="w-full" />
-          </div>
-          <div class="flex items-end">
-            <a-button type="primary" :disabled="!canRunEval" :loading="evalLoading" @click="runEvaluation">
-              运行评估
-            </a-button>
-          </div>
-        </div>
+        <a-form layout="vertical">
+          <a-row :gutter="16" align="end">
+            <a-col :span="8">
+              <a-form-item label="评估集" required>
+                <a-select
+                  v-model="selectedSet"
+                  :options="evalSetOptions"
+                  placeholder="选择评估集"
+                  allow-clear
+                  :disabled="!evalSets.length"
+                  class="w-full"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col :span="8">
+              <a-form-item label="知识库" required>
+                <a-select v-model="selectedCollection" :options="collectionOptions" placeholder="选择知识库" allow-clear class="w-full" />
+              </a-form-item>
+            </a-col>
+            <a-col :span="4">
+              <a-form-item label="top_k">
+                <a-input-number v-model="evalTopK" :min="1" :max="20" placeholder="5" class="w-full" />
+              </a-form-item>
+            </a-col>
+            <a-col :span="4">
+              <a-form-item>
+                <a-button type="primary" long :disabled="!canRunEval" :loading="evalLoading" @click="runEvaluation">
+                  运行评估
+                </a-button>
+              </a-form-item>
+            </a-col>
+          </a-row>
+        </a-form>
+
         <a-alert v-if="evalError" type="error" :message="evalError" class="rounded" />
         <div v-if="evalResult" class="border-t border-mdn-border pt-8">
           <h3 class="mb-4 text-sm font-semibold text-mdn-text">汇总</h3>
@@ -185,53 +200,87 @@ const evalTableData = computed(() => {
       </div>
     </a-card>
 
-    <a-card title="仅检索" class="page-card">
-      <p class="mb-8 text-sm text-mdn-muted">只查向量库，不调用大模型生成回答。</p>
+    <a-card v-if="evalHistory.length" title="历史评估记录" class="page-card" :bordered="false" style="box-shadow: 0 4px 16px rgba(0, 0, 0, 0.03);">
+      <div class="overflow-x-auto rounded border border-mdn-border">
+        <a-table :data="evalHistory" :pagination="false" size="small">
+          <template #columns>
+            <a-table-column title="评估集" data-index="set_name" :width="120" />
+            <a-table-column title="知识库" data-index="collection_name" :width="100" />
+            <a-table-column title="top_k" data-index="top_k" :width="70" />
+            <a-table-column title="运行时间" data-index="run_at" :width="170" />
+            <a-table-column title="Hit@K" :width="80">
+              <template #cell="{ record }">{{ (record.summary.hit_at_k_rate * 100).toFixed(1) }}%</template>
+            </a-table-column>
+            <a-table-column title="MRR" :width="80">
+              <template #cell="{ record }">{{ record.summary.mrr.toFixed(4) }}</template>
+            </a-table-column>
+            <a-table-column title="要点通过率" :width="100">
+              <template #cell="{ record }">{{ (record.summary.point_pass_rate * 100).toFixed(1) }}%</template>
+            </a-table-column>
+          </template>
+        </a-table>
+      </div>
+    </a-card>
+
+    <a-card title="仅检索" class="page-card" :bordered="false" style="box-shadow: 0 4px 16px rgba(0, 0, 0, 0.03);">
+      <p class="mb-4 text-xs text-mdn-muted">只查向量库，不调用大模型生成回答。用于评估和调试本地向量召回片段。</p>
       <div class="space-y-8">
-        <div class="grid gap-6 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end lg:gap-6">
-          <div class="min-w-0 flex-1 lg:min-w-[260px]">
-            <label class="mb-2 block text-sm font-medium text-mdn-text">问题</label>
-            <a-input
-              v-model="retrieveQuestion"
-              placeholder="输入问题，查看会召回哪些文档片段"
-              allow-clear
-              class="w-full"
-            />
-          </div>
-          <div class="min-w-0 sm:min-w-[160px]">
-            <label class="mb-2 block text-sm font-medium text-mdn-text">知识库</label>
-            <a-select v-model="selectedCollection" :options="collectionOptions" placeholder="选择知识库" allow-clear class="w-full" />
-          </div>
-          <div class="w-28">
-            <label class="mb-2 block text-sm font-medium text-mdn-text">top_k</label>
-            <a-inputNumber v-model="retrieveTopK" :min="1" :max="20" placeholder="3" class="w-full" />
-          </div>
-          <div class="flex items-end">
-            <a-button type="primary" :disabled="!canRetrieve" :loading="retrieveLoading" @click="doRetrieve">
-              检索
-            </a-button>
-          </div>
-        </div>
+        <a-form layout="vertical">
+          <a-row :gutter="16" align="end">
+            <a-col :span="10">
+              <a-form-item label="测试问题" required>
+                <a-input
+                  v-model="retrieveQuestion"
+                  placeholder="输入问题，查看会召回哪些文档片段..."
+                  allow-clear
+                  class="w-full"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col :span="6">
+              <a-form-item label="测试知识库" required>
+                <a-select v-model="selectedCollection" :options="collectionOptions" placeholder="选择知识库" allow-clear class="w-full" />
+              </a-form-item>
+            </a-col>
+            <a-col :span="4">
+              <a-form-item label="top_k">
+                <a-input-number v-model="retrieveTopK" :min="1" :max="20" placeholder="3" class="w-full" />
+              </a-form-item>
+            </a-col>
+            <a-col :span="4">
+              <a-form-item>
+                <a-button type="primary" long :disabled="!canRetrieve" :loading="retrieveLoading" @click="doRetrieve">
+                  执行检索
+                </a-button>
+              </a-form-item>
+            </a-col>
+          </a-row>
+        </a-form>
+
         <a-alert v-if="retrieveError" type="error" :message="retrieveError" class="rounded" />
         <div v-if="retrieveResult?.documents?.length" class="border-t border-mdn-border pt-8">
           <h3 class="mb-4 text-sm font-semibold text-mdn-text">
             召回 {{ retrieveResult.documents.length }} 条（完整内容）
           </h3>
-          <ul class="space-y-5">
+          <ul class="space-y-4">
             <li
               v-for="(doc, i) in retrieveResult.documents"
               :key="i"
-              class="rounded border border-mdn-border bg-mdn-block p-4"
+              class="rounded border border-mdn-border bg-white p-4"
+              style="border-color: var(--mdn-border); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);"
             >
               <div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-mdn-border pb-3">
-                <span class="font-semibold text-mdn-text">第 {{ i + 1 }} 条</span>
-                <span class="text-sm text-mdn-muted" :title="(doc.metadata?.source as string) || ''">
-                  {{ sourceLabel(doc.metadata?.source) }}
+                <a-tag color="arcoblue">第 {{ i + 1 }} 条召回块</a-tag>
+                <span class="text-xs text-mdn-muted" :title="(doc.metadata?.source as string) || ''">
+                  来源文献: {{ sourceLabel(doc.metadata?.source) }}
                 </span>
-                <span v-if="doc.score != null" class="text-sm text-mdn-muted">相似度: {{ doc.score.toFixed(4) }}</span>
+                <span v-if="doc.score != null" class="text-xs text-mdn-muted">
+                  匹配距离分数: <a-tag size="small" color="orange">{{ doc.score.toFixed(4) }}</a-tag>
+                </span>
               </div>
               <pre
-                class="max-h-[50vh] overflow-y-auto whitespace-pre-wrap break-words rounded border border-mdn-border bg-mdn-block p-3 text-sm"
+                class="max-h-[50vh] overflow-y-auto whitespace-pre-wrap break-words rounded p-3 text-sm"
+                style="background: #fafafa; border: 1px solid var(--mdn-border); color: var(--mdn-text-secondary); line-height: 1.6;"
               >{{ doc.content || '' }}</pre>
             </li>
           </ul>

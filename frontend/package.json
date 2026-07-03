@@ -17,6 +17,7 @@
     "@arco-design/web-vue": "^2.57.0",
     "dompurify": "^3.0.9",
     "marked": "^11.1.0",
+    "markstream-vue": "^1.0.5-beta.3",
     "pinia": "^3.0.4",
     "vue": "^3.5.29",
     "vue-router": "^5.0.3"

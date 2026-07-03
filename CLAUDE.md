@@ -42,9 +42,15 @@
 
 - **仅检索**：`POST /api/retrieve`（body: question, collection_name?, top_k?），返回检索到的 documents，不调千问。
 - **评估**：评估集 JSON 放在 `backend/data/eval/sets/`（如 `lowcode-v1.json`）。`GET /api/eval/sets` 列出集合；`POST /api/eval/run`（body: set_name, top_k?, collection_name?）执行评估，返回 summary（hit_at_k_rate, mrr, point_pass_rate）与 details。
-- 详见 `docs/检索与评估-设计文档.md`。
+- **评估结果持久化**：每次评估运行结果自动写入 `data/eval/runs/`；`GET /api/eval/runs` 列出历史；`GET /api/eval/runs/{run_id}` 获取详情。前端评估页可查看历史记录与指标对比。
+- **评估容错**：单条用例检索/RAG 失败不会中断整个评估，错误信息记录在 detail 的 `error` 字段中。
+- **分块参数可配置**：接入时可传入 `chunk_size` / `chunk_overlap`（不传则用全局默认 768/128），前端首页已有对应输入框。
+- **Embedding 重试**：DashScope 嵌入调用失败自动重试最多 3 次（间隔 1 秒）。
+- **Chroma 客户端复用**：`store.py` 使用模块级单例客户端，避免高频调用时的文件锁冲突。
+- **SSE 流完整性检查**：前端流式问答结束时检查是否收到完整响应，截断时提示用户重试。
+- **前端知识库列表同步**：使用 Pinia store（`stores/collections.ts`）统一管理，接入/删除后各页面自动更新。
+- 详见 `docs/检索与评估-设计文档.md` 和 `docs/功能健壮性优化-设计文档.md`。
 
 ## 后续可做
 
-- 分块参数可配置（接入时传入 chunk_size / chunk_overlap）
-- 评估结果持久化到 `data/eval/runs/`、多知识库管理、重建索引、技能树/突破舒适区分析
+- 多知识库管理增强（重建索引、重命名）、技能树/突破舒适区分析

@@ -3,6 +3,13 @@
 backend/.env
 *.env.local
 
+# AI 个人技能配置（不纳入仓库）
+.agents/
+
+# 嵌套 Git 仓库（不纳入仓库）
+AI-Powered-Document-Q-A-System/
+rag-document-qa/
+
 # Python
 __pycache__/
 *.py[cod]
@@ -14,6 +21,17 @@ venv/
 
 # Chroma 向量库数据（本地运行时生成）
 backend/data/chroma/
+
+# SQLite 会话历史（本地运行时生成）
+backend/data/history.db
+
+# 评估运行结果（本地运行时生成）
+backend/data/eval/runs/
+
+# pytest 缓存
+.pytest_cache/
+.coverage
+htmlcov/
 
 # 前端
 frontend/node_modules/
